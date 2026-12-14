@@ -14,7 +14,7 @@ docker compose logs -f my
 
 - 版管理の外：`.env`（600。雛形は `.env.example`）、`secrets/`（700。`secrets/kek` は 644 でコンテナの uid 65532 が読む）。
 - `MY_HOST=my.no32.tk` は ActivityPub の id に入り、DB に記録される。変えない。
-- メディアは名前付きボリューム `mycroblog_data`（`/data/blobs`）。
+- メディアは `./data` にバインド（`/data/blobs`、版管理の外）。持ち主はコンテナの uid 65532 で、作り直すときは補助コンテナで `chown -R 65532:65532` する（sudo は使わない）。名前付きボリュームは消えても困らないものだけに使う。
 - メールは `none`、Web Push の VAPID 鍵は無し（`my config check` の警告はこの2つ）。登録は `registration_mode = invite`。
 
 ## 共有 PostgreSQL のロールとデータベース
@@ -44,7 +44,7 @@ docker compose exec my my admin create -username <名前> -email <アドレス> 
 ## 控え
 
 - DB：`docker exec postgresql pg_dump -U postgres -Fc my > ~/Backups/mycroblog/my-$(date +%Y%m%d%H%M).dump`
-- メディア：ボリューム `mycroblog_data` を tar（本家 Database「Upgrading」の busybox の行）
+- メディア：`./data` を tar（持ち主が 65532 なので補助コンテナで `docker run --rm -v "$PWD/data":/data:ro alpine tar -C /data -cf - . > ~/Backups/mycroblog/data-$(date +%Y%m%d%H%M).tar`）
 - KEK：`secrets/kek`。控えは `~/Backups/mycroblog-kek/`（600、DB の控えと別の場所）。無いと復号できない
 
 ## 更新

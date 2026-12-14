@@ -16,7 +16,7 @@ x-app: &app
     MY_DATABASE: postgres
     # パスワードは URL に入るので英数字だけ（openssl rand -hex 32）。postgresql 側の CREATE ROLE と同じ値
     MY_DATABASE_URL: postgres://${MYCROBLOG_DB_USER:-my}:${MYCROBLOG_DB_PASSWORD:?.env に MYCROBLOG_DB_PASSWORD を書く}@postgresql:5432/${MYCROBLOG_DB_NAME:-my}?sslmode=disable
-    # 投稿のメディアは名前付きボリュームに置く（サーバーは uid 65532 で走るので、./data にすると持ち主を変える特権が要る）
+    # 投稿のメディアは消えると困るので ./data にバインドで置く（持ち主はサーバーの uid 65532。名前付きボリュームは取り直せるキャッシュだけに使う）
     MY_BLOB_FS_DIR: /data/blobs
     # KEK は環境変数でなく Docker secret のファイルで渡す（.env に MY_KEK を書くとサーバーが起動を断る）
     MY_KEK_FILE: /run/secrets/my_kek
@@ -29,7 +29,7 @@ x-app: &app
   secrets:
     - my_kek
   volumes:
-    - data:/data
+    - ./data:/data
   networks:
     - default
     - postgresql
@@ -78,9 +78,6 @@ secrets:
   my_kek:
     # secrets/ は 700、kek は 644（サーバーの uid 65532 が読めるように。本家 example.env の作り方）
     file: ./secrets/kek
-
-volumes:
-  data:
 
 networks:
   postgresql:
