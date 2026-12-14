@@ -20,8 +20,9 @@ x-app: &app
     MY_BLOB_FS_DIR: /data/blobs
     # KEK は環境変数でなく Docker secret のファイルで渡す（.env に MY_KEK を書くとサーバーが起動を断る）
     MY_KEK_FILE: /run/secrets/my_kek
-    # Caddy は host network から 127.0.0.1:10880 に繋ぐので、コンテナからは Docker のブリッジのゲートウェイに見える
-    MY_TRUSTED_PROXIES: ${MY_TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16}
+    # Caddy は host network から 127.0.0.1:10880 に繋ぎ、docker-proxy が mycroblog_default のゲートウェイ 172.20.0.1 から渡す。
+    # 信じるのはその1つだけ（広くすると、同じ範囲のほかのコンテナが X-Forwarded-For で送り元を騙れる）。README「Caddy」
+    MY_TRUSTED_PROXIES: ${MY_TRUSTED_PROXIES:-172.20.0.1}
     MY_MAINTENANCE: ${MY_MAINTENANCE:-false}
     MY_MAINTENANCE_MESSAGE: ${MY_MAINTENANCE_MESSAGE:-}
     MY_MAINTENANCE_UNTIL: ${MY_MAINTENANCE_UNTIL:-}

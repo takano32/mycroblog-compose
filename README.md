@@ -27,7 +27,10 @@ docker compose logs -f my
 ## Caddy
 
 `~/opt/caddy-compose/Caddyfile` の `my.no32.tk` のブロックが 127.0.0.1:10880 へ渡す。
-Caddy は host network なので、コンテナからは Docker のブリッジのゲートウェイから来たように見える。`MY_TRUSTED_PROXIES`（既定 172.16.0.0/12,192.168.0.0/16）がそれを受ける。
+Caddy は host network なので、要求は docker-proxy を通って mycroblog_default のゲートウェイ 172.20.0.1 から届く（`ss -tn '( dport = :8080 )'` の送り元で見える）。
+`MY_TRUSTED_PROXIES=172.20.0.1` はその1つだけを信じ、X-Forwarded-For のいちばん右の外の IP をログインや登録の回数制限の送り元にする。
+172.16.0.0/12 のように広くすると、同じ範囲のほかのコンテナが X-Forwarded-For で送り元を騙れる。
+`docker compose down` などで mycroblog_default を作り直すとサブネットが変わることがあるので、`docker network inspect mycroblog_default` のゲートウェイを見て .env を合わせる（外れると全員が Caddy の1つの IP として数えられ、制限を分け合う）。
 
 ## 最初の管理者
 
