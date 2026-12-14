@@ -1,0 +1,86 @@
+# ~/opt/mycroblog-compose。https://my.no32.tk/ の mycroblog。
+# mycroblog（ActivityPub のマイクロブログ。本体は ghcr.io/mycroblog/my、arm64 あり）を1プロセス（role = all）で動かす。
+# DB は同梱せず、postgresql-compose の共有 PostgreSQL（external network `postgresql`、ホスト名 `postgresql`）の
+# データベース `my` に繋ぐ（ロールとデータベースの作り方は README）。
+# 形は本家の deploy/docker/compose.yaml（v0.3.4）に揃える：up のたびに upgrade-check → schema → upgrade の順に
+# 1回きりのサービスが走り、どれかが失敗したら本体は起きない。
+# HTTPS は caddy-compose（network_mode: host）が受けて 127.0.0.1:10880 へ渡す（README「Caddy」）。
+name: mycroblog
+
+x-app: &app
+  image: ghcr.io/mycroblog/my:${MY_VERSION:?.env に MY_VERSION を書く（latest は無い。例 0.3.4）}
+  env_file: .env
+  environment:
+    # host は ActivityPub の id に入り、最初に起こしたあとは変えられない
+    MY_HOST: ${MY_HOST:?.env に MY_HOST を書く（あとで変えられない）}
+    MY_DATABASE: postgres
+    # パスワードは URL に入るので英数字だけ（openssl rand -hex 32）。postgresql 側の CREATE ROLE と同じ値
+    MY_DATABASE_URL: postgres://${MYCROBLOG_DB_USER:-my}:${MYCROBLOG_DB_PASSWORD:?.env に MYCROBLOG_DB_PASSWORD を書く}@postgresql:5432/${MYCROBLOG_DB_NAME:-my}?sslmode=disable
+    # 投稿のメディアは名前付きボリュームに置く（サーバーは uid 65532 で走るので、./data にすると持ち主を変える特権が要る）
+    MY_BLOB_FS_DIR: /data/blobs
+    # KEK は環境変数でなく Docker secret のファイルで渡す（.env に MY_KEK を書くとサーバーが起動を断る）
+    MY_KEK_FILE: /run/secrets/my_kek
+    # Caddy は host network から 127.0.0.1:10880 に繋ぐので、コンテナからは Docker のブリッジのゲートウェイに見える
+    MY_TRUSTED_PROXIES: ${MY_TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16}
+    MY_MAINTENANCE: ${MY_MAINTENANCE:-false}
+    MY_MAINTENANCE_MESSAGE: ${MY_MAINTENANCE_MESSAGE:-}
+    MY_MAINTENANCE_UNTIL: ${MY_MAINTENANCE_UNTIL:-}
+  secrets:
+    - my_kek
+  volumes:
+    - data:/data
+  networks:
+    - default
+    - postgresql
+  # 常駐なので、ログを無限に溜めない（ほかの ~/opt/*-compose と同じ上限）
+  logging:
+    driver: json-file
+    options:
+      max-size: "50m"
+      max-file: "5"
+
+services:
+  upgrade-check:
+    <<: *app
+    command: [db, upgrade, -check]
+    restart: "no"
+
+  schema:
+    <<: *app
+    depends_on:
+      upgrade-check:
+        condition: service_completed_successfully
+    command: [schema, apply]
+    restart: "no"
+
+  upgrade:
+    <<: *app
+    depends_on:
+      schema:
+        condition: service_completed_successfully
+    command: [db, upgrade]
+    restart: "no"
+
+  my:
+    <<: *app
+    container_name: mycroblog
+    depends_on:
+      upgrade:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${MY_HTTP_PORT:-10880}:8080"
+    restart: unless-stopped
+    # 止まるのに最大 28 秒かかる（本家 running.md）。Docker の既定 10 秒では切れる
+    stop_grace_period: 30s
+
+secrets:
+  my_kek:
+    # secrets/ は 700、kek は 644（サーバーの uid 65532 が読めるように。本家 example.env の作り方）
+    file: ./secrets/kek
+
+volumes:
+  data:
+
+networks:
+  postgresql:
+    external: true
