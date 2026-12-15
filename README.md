@@ -43,7 +43,7 @@ docker compose exec my my admin create -username <名前> -email <アドレス> 
 
 ## 控え
 
-- DB：`docker exec postgresql pg_dump -U postgres -Fc my > ~/Backups/mycroblog/my-$(date +%Y%m%d%H%M).dump`
+- DB：nilkani06 の夜の点検が週1回 `python3 -I ~/opt/hindsight-compose/scripts/dump-db.py --target my` を撃ち、`~/Backups/mycroblog/my-db-<UTC 時刻>.dump` を新しい2本だけ残す（`pg_restore --list` で読めたものだけ）。手で取るときも同じコマンド。版を上げる前の控えは下の「更新」の `my-<日時>.dump`（間引きにかからない）
 - メディア：`./data` を tar（持ち主が 65532 なので補助コンテナで `docker run --rm -v "$PWD/data":/data:ro alpine tar -C /data -cf - . > ~/Backups/mycroblog/data-$(date +%Y%m%d%H%M).tar`）
 - KEK：`secrets/kek`。控えは `~/Backups/mycroblog-kek/`（600、DB の控えと別の場所）。無いと復号できない
 
