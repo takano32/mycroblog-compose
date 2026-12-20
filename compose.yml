@@ -2,13 +2,13 @@
 # mycroblog（ActivityPub のマイクロブログ。本体は ghcr.io/mycroblog/my、arm64 あり）を1プロセス（role = all）で動かす。
 # DB は同梱せず、postgresql-compose の共有 PostgreSQL（external network `postgresql`、ホスト名 `postgresql`）の
 # データベース `my` に繋ぐ（ロールとデータベースの作り方は README）。
-# 形は本家の deploy/docker/compose.yaml（v0.3.4）に揃える：up のたびに upgrade-check → schema → upgrade の順に
+# 形は本家の deploy/docker/compose.yaml（v0.4.0、v0.3.4 から変わらず）に揃える：up のたびに upgrade-check → schema → upgrade の順に
 # 1回きりのサービスが走り、どれかが失敗したら本体は起きない。
 # HTTPS は caddy-compose（network_mode: host）が受けて 127.0.0.1:10880 へ渡す（README「Caddy」）。
 name: mycroblog
 
 x-app: &app
-  image: ghcr.io/mycroblog/my:${MY_VERSION:?.env に MY_VERSION を書く（latest は無い。例 0.3.4）}
+  image: ghcr.io/mycroblog/my:${MY_VERSION:?.env に MY_VERSION を書く（latest は無い。例 0.4.0）}
   env_file: .env
   environment:
     # host は ActivityPub の id に入り、最初に起こしたあとは変えられない
